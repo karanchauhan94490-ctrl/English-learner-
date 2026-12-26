@@ -1,0 +1,6 @@
+{
+  "name": "English Learner",
+  "description": "Offline English-Hindi vocabulary dictionary, 360-sentence tile builder game with sound effects, and gradual rank ladder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

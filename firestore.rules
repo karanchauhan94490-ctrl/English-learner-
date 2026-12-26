@@ -1,0 +1,139 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidColorKey(colorKey) {
+      return colorKey in ['INDIGO', 'TEAL', 'AMBER', 'TERRACOTTA', 'VIOLET', 'SAGE'];
+    }
+
+    function isValidIconKey(iconKey) {
+      return iconKey in ['CALCULATE', 'SCIENCE', 'BOOK', 'CODE', 'HISTORY', 'STAR', 'ART', 'LANGUAGE'];
+    }
+
+    function isValidCategory(category) {
+      return category in ['HOMEWORK', 'TASK', 'EXAM', 'PROJECT'];
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['TODO', 'IN_PROGRESS', 'DONE'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidSubject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.colorKey is string && isValidColorKey(data.colorKey) &&
+        data.iconKey is string && isValidIconKey(data.iconKey) &&
+        (!('teacherName' in data) || (data.teacherName is string && data.teacherName.size() <= 60)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.category is string && isValidCategory(data.category) &&
+        data.priority is string && isValidPriority(data.priority) &&
+        data.status is string && isValidStatus(data.status) &&
+        (!('subjectId' in data) || (data.subjectId is string && data.subjectId.size() <= 128 && data.subjectId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 40)) &&
+        (!('subjectColorKey' in data) || (data.subjectColorKey is string && isValidColorKey(data.subjectColorKey))) &&
+        (!('dueDateEpochMs' in data) || (data.dueDateEpochMs is int && data.dueDateEpochMs >= 0)) &&
+        data.hasDueTime is bool &&
+        (!('estimatedMinutes' in data) || (data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 600)) &&
+        (!('completedAt' in data) || (data.completedAt is timestamp && data.completedAt <= request.time)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId}/subjects/{subjectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(subjectId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(subjectId) &&
+        incoming().keys().hasAll(['userId', 'name', 'colorKey', 'iconKey', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'colorKey', 'iconKey', 'teacherName', 'createdAt', 'updatedAt']) &&
+        isValidSubject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(subjectId) &&
+        isValidSubject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().keys().hasOnly(['userId', 'name', 'colorKey', 'iconKey', 'teacherName', 'createdAt', 'updatedAt']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorKey', 'iconKey', 'teacherName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(subjectId);
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(taskId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(taskId) &&
+        incoming().keys().hasAll(['userId', 'title', 'category', 'priority', 'status', 'hasDueTime', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'notes', 'category', 'priority', 'status',
+          'subjectId', 'subjectName', 'subjectColorKey',
+          'dueDateEpochMs', 'hasDueTime', 'estimatedMinutes',
+          'completedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTask(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(taskId) &&
+        isValidTask(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'notes', 'category', 'priority', 'status',
+          'subjectId', 'subjectName', 'subjectColorKey',
+          'dueDateEpochMs', 'hasDueTime', 'estimatedMinutes',
+          'completedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'notes', 'category', 'priority', 'status',
+          'subjectId', 'subjectName', 'subjectColorKey',
+          'dueDateEpochMs', 'hasDueTime', 'estimatedMinutes',
+          'completedAt', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "Subject": {
+      "title": "Subject",
+      "description": "A school, college, or personal study subject used to organize homework and tasks.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the subject (1 to 40 characters)."
+        },
+        "colorKey": {
+          "type": "string",
+          "description": "Color palette token for the subject badge.",
+          "enum": ["INDIGO", "TEAL", "AMBER", "TERRACOTTA", "VIOLET", "SAGE"]
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Icon token for the subject badge.",
+          "enum": ["CALCULATE", "SCIENCE", "BOOK", "CODE", "HISTORY", "STAR", "ART", "LANGUAGE"]
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Optional teacher or instructor name (0 to 60 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; client submits FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp; client submits FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "colorKey", "iconKey", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "A homework assignment, daily task, exam prep item, or project belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the homework or task (1 to 120 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional detailed instructions or notes (0 to 1000 characters)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Item type.",
+          "enum": ["HOMEWORK", "TASK", "EXAM", "PROJECT"]
+        },
+        "priority": {
+          "type": "string",
+          "description": "Priority level.",
+          "enum": ["LOW", "MEDIUM", "HIGH"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Current progress status.",
+          "enum": ["TODO", "IN_PROGRESS", "DONE"]
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Optional linked Subject document ID."
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional denormalized Subject name for fast card display."
+        },
+        "subjectColorKey": {
+          "type": "string",
+          "description": "Optional denormalized Subject color token.",
+          "enum": ["INDIGO", "TEAL", "AMBER", "TERRACOTTA", "VIOLET", "SAGE"]
+        },
+        "dueDateEpochMs": {
+          "type": "integer",
+          "description": "Optional due date/time stored as UTC epoch milliseconds."
+        },
+        "hasDueTime": {
+          "type": "boolean",
+          "description": "True when a specific clock time is attached to the due date."
+        },
+        "estimatedMinutes": {
+          "type": "integer",
+          "description": "Optional estimated study duration in minutes (1 to 600)."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server completion timestamp; client submits FieldValue.serverTimestamp() when marked DONE."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; client submits FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp; client submits FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "category", "priority", "status", "hasDueTime", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "User-owned study subjects for categorizing homework and tasks."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "User-owned homework assignments, daily tasks, exams, and projects."
+    }
+  }
+}
